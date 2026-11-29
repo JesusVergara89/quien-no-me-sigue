@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>¿Quién no me sigue? · Analizador de Instagram</title>
+<meta name="theme-color" content="#e1306c" />
+<meta name="description" content="Descubre quién no te sigue de vuelta en Instagram. Privado, gratis y sin contraseña." />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<link rel="apple-touch-icon" href="icon.svg" />
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<style>
+  :root {
+    --bg: #0f0f14;
+    --surface: #1a1a24;
+    --surface-2: #232330;
+    --border: #2e2e3e;
+    --text: #f2f2f7;
+    --text-dim: #a0a0b0;
+    --accent: #e1306c;
+    --accent-2: #833ab4;
+    --green: #2ecc71;
+    --amber: #f1c40f;
+    --radius: 14px;
+    --focus: #5b9dff;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f6f6f9;
+      --surface: #ffffff;
+      --surface-2: #f0f0f4;
+      --border: #e2e2ea;
+      --text: #15151c;
+      --text-dim: #5a5a68;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  #root { max-width: 920px; margin: 0 auto; padding: 24px 16px 80px; }
+  a { color: var(--focus); }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  .sr-only {
+    position: absolute; width: 1px; height: 1px;
+    padding: 0; margin: -1px; overflow: hidden;
+    clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+  }
+  .skip-link {
+    position: absolute; left: 8px; top: -60px;
+    background: var(--accent); color: #fff; padding: 10px 16px;
+    border-radius: 8px; z-index: 100; transition: top .15s;
+  }
+  .skip-link:focus { top: 8px; }
+  header.app-header { text-align: center; margin-bottom: 8px; }
+  .logo {
+    display: inline-flex; align-items: center; gap: 10px;
+    font-size: 1.9rem; font-weight: 800; letter-spacing: -0.02em;
+  }
+  .logo .dot {
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent) 60%, #fcb045);
+    display: inline-block;
+  }
+  .subtitle { color: var(--text-dim); margin: 6px auto 28px; max-width: 580px; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    margin-bottom: 18px;
+  }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .steps { margin: 0; padding-left: 20px; color: var(--text-dim); }
+  .steps li { margin-bottom: 6px; }
+  .steps strong { color: var(--text); }
+  details.help summary {
+    cursor: pointer; font-weight: 600; color: var(--text);
+    padding: 4px 0;
+  }
+  .drop {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 28px 20px; text-align: center;
+    background: var(--surface-2);
+    transition: border-color .15s, background .15s;
+  }
+  .drop.drag { border-color: var(--accent); background: var(--surface); }
+  .drop p { margin: 8px 0 0; color: var(--text-dim); }
+  .btn {
+    appearance: none; border: 0; cursor: pointer;
+    font: inherit; font-weight: 600;
+    background: linear-gradient(135deg, var(--accent-2), var(--accent));
+    color: #fff; padding: 12px 22px; border-radius: 10px;
+    transition: transform .08s, filter .15s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(1px); }
+  .btn.secondary {
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn[disabled] { opacity: .5; cursor: not-allowed; }
+  .filelist { list-style: none; padding: 0; margin: 14px 0 0; }
+  .filelist li {
+    display: flex; align-items: center; gap: 8px;
+    font-size: .9rem; color: var(--text-dim); padding: 3px 0;
+  }
+  .filelist .ok { color: var(--green); font-weight: 700; }
+  .statgrid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px; margin-bottom: 18px;
+  }
+  .stat {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; text-align: center;
+  }
+  .stat .num { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+  .stat .lbl { color: var(--text-dim); font-size: .82rem; margin-top: 4px; }
+  .stat.hl .num { color: var(--accent); }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .tab {
+    appearance: none; border: 1px solid var(--border); cursor: pointer;
+    background: var(--surface); color: var(--text-dim); font: inherit;
+    padding: 9px 14px; border-radius: 999px; font-weight: 600; font-size: .9rem;
+  }
+  .tab[aria-selected="true"] {
+    background: var(--text); color: var(--bg); border-color: var(--text);
+  }
+  .searchbar {
+    width: 100%; padding: 11px 14px; font: inherit;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text); margin-bottom: 14px;
+  }
+  .userlist { list-style: none; padding: 0; margin: 0; }
+  .userrow {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 12px; padding: 11px 4px; border-bottom: 1px solid var(--border);
+  }
+  .userrow:last-child { border-bottom: 0; }
+  .uname { font-weight: 600; word-break: break-all; }
+  .umeta { color: var(--text-dim); font-size: .8rem; }
+  .open-ig {
+    text-decoration: none; font-size: .85rem; font-weight: 600;
+    color: var(--focus); white-space: nowrap;
+  }
+  .empty { color: var(--text-dim); text-align: center; padding: 30px 0; }
+  .privacy {
+    display: flex; gap: 10px; align-items: flex-start;
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px 16px; font-size: .88rem;
+    color: var(--text-dim); margin-bottom: 18px;
+  }
+  .privacy strong { color: var(--text); }
+  .error {
+    background: rgba(225,48,108,.12); border: 1px solid var(--accent);
+    color: var(--text); padding: 12px 14px; border-radius: 10px; margin-top: 12px;
+  }
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .count-pill { margin-left: auto; color: var(--text-dim); font-size: .85rem; }
+  footer { text-align: center; color: var(--text-dim); font-size: .8rem; margin-top: 30px; }
+</style>
+</head>
+<body>
+<a href="#main" class="skip-link">Saltar al contenido</a>
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState, useCallback, useMemo, useRef } = React;
+
+// --- Parseo de los archivos de exportación de Instagram ---
+// followers_1.json  -> array de objetos con string_list_data
+// following.json    -> { relationships_following: [ ... ] }
+function extractEntries(json) {
+  // Devuelve la lista de arrays "string_list_data" sin importar el formato.
+  let arr = null;
+  if (Array.isArray(json)) {
+    arr = json;
+  } else if (json && typeof json === "object") {
+    const key = Object.keys(json).find(k => Array.isArray(json[k]));
+    if (key) arr = json[key];
+  }
+  if (!arr) return [];
+  const out = [];
+  for (const item of arr) {
+    if (!item) continue;
+    const sld = Array.isArray(item.string_list_data) ? item.string_list_data[0] : null;
+    // El usuario puede venir en string_list_data[0].value (followers)
+    // o en el campo "title" (following). Tomamos el que exista.
+    let username = (sld && sld.value) || item.title || "";
+    username = String(username).trim();
+    if (!username) continue;
+    out.push({
+      username: username,
+      href: "https://www.instagram.com/" + username,
+      timestamp: (sld && sld.timestamp) || null,
+    });
+  }
+  return out;
+}
+
+function classifyFile(name, json) {
+  const n = (name || "").toLowerCase();
+  if (n.includes("following")) return "following";
+  if (n.includes("follower")) return "followers";
+  // Fallback por estructura
+  if (json && json.relationships_following) return "following";
+  if (Array.isArray(json)) return "followers";
+  return "unknown";
+}
+
+function fmtDate(ts) {
+  if (!ts) return "";
+  try {
+    return new Date(ts * 1000).toLocaleDateString("es-MX", {
+      year: "numeric", month: "short", day: "numeric",
+    });
+  } catch { return ""; }
+}
+
+function App() {
+  const [followers, setFollowers] = useState(null); // Map username->entry
+  const [following, setFollowing] = useState(null);
+  const [loadedFiles, setLoadedFiles] = useState([]);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState("notFollowingBack");
+  const [query, setQuery] = useState("");
+  const [drag, setDrag] = useState(false);
+  const inputRef = useRef(null);
+
+  const handleFiles = useCallback(async (fileList) => {
+    setError("");
+    const all = Array.from(fileList);
+    const files = all.filter(f => f.name.toLowerCase().endsWith(".json"));
+    if (!files.length) {
+      const bad = all.find(f => /\.(html?|zip|txt)$/i.test(f.name));
+      if (bad && /\.zip$/i.test(bad.name)) {
+        setError('Subiste el ZIP comprimido. Primero descomprímelo y dentro busca la carpeta "followers_and_following"; de ahí sube followers_1.json y following.json.');
+      } else if (bad && /\.html?$/i.test(bad.name)) {
+        setError('Ese archivo es HTML y aquí no funciona. Vuelve a pedir tus datos en Instagram eligiendo el formato JSON (no HTML) y sube followers_1.json y following.json.');
+      } else {
+        setError("No se encontraron archivos .json. Necesitas followers_1.json y following.json (formato JSON, no HTML).");
+      }
+      return;
+    }
+    // Avisar si vienen mezclados con HTML
+    if (all.some(f => /\.html?$/i.test(f.name))) {
+      setError('Nota: ignoré los archivos .html (ese formato no sirve); usé solo los .json.');
+    }
+    let newFollowers = followers ? new Map(followers) : new Map();
+    let newFollowing = following ? new Map(following) : new Map();
+    let gotFollowers = !!followers, gotFollowing = !!following;
+    const loaded = [...loadedFiles];
+
+    for (const file of files) {
+      let json;
+      try {
+        json = JSON.parse(await file.text());
+      } catch {
+        setError(`No se pudo leer "${file.name}" (¿es un JSON válido?).`);
+        continue;
+      }
+      const kind = classifyFile(file.name, json);
+      const entries = extractEntries(json);
+      if (!entries.length) {
+        setError(`"${file.name}" no contiene una lista de usuarios reconocible.`);
+        continue;
+      }
+      if (kind === "following") {
+        entries.forEach(e => newFollowing.set(e.username, e));
+        gotFollowing = true;
+      } else {
+        // followers o unknown tratado como followers
+        entries.forEach(e => newFollowers.set(e.username, e));
+        gotFollowers = true;
+      }
+      loaded.push({ name: file.name, kind, count: entries.length });
+    }
+    if (gotFollowers) setFollowers(newFollowers);
+    if (gotFollowing) setFollowing(newFollowing);
+    setLoadedFiles(loaded);
+  }, [followers, following, loadedFiles]);
+
+  const onDrop = useCallback((e) => {
+    e.preventDefault(); setDrag(false);
+    if (e.dataTransfer.files) handleFiles(e.dataTransfer.files);
+  }, [handleFiles]);
+
+  const reset = () => {
+    setFollowers(null); setFollowing(null); setLoadedFiles([]);
+    setError(""); setQuery("");
+  };
+
+  const results = useMemo(() => {
+    if (!followers || !following) return null;
+    const notFollowingBack = []; // sigo pero no me siguen
+    const fansNotFollowed = [];   // me siguen pero yo no los sigo
+    const mutual = [];
+    for (const [u, e] of following) {
+      if (followers.has(u)) mutual.push(e);
+      else notFollowingBack.push(e);
+    }
+    for (const [u, e] of followers) {
+      if (!following.has(u)) fansNotFollowed.push(e);
+    }
+    const byName = (a, b) => a.username.localeCompare(b.username);
+    notFollowingBack.sort(byName); fansNotFollowed.sort(byName); mutual.sort(byName);
+    return {
+      notFollowingBack, fansNotFollowed, mutual,
+      followers: followers.size, following: following.size,
+    };
+  }, [followers, following]);
+
+  const activeList = useMemo(() => {
+    if (!results) return [];
+    const list = results[tab] || [];
+    const q = query.trim().toLowerCase();
+    return q ? list.filter(e => e.username.toLowerCase().includes(q)) : list;
+  }, [results, tab, query]);
+
+  const exportList = useCallback(async (fmt) => {
+    const label = { notFollowingBack: "no-me-siguen", fansNotFollowed: "no-los-sigo", mutual: "mutuos" }[tab] || "lista";
+    let content, ext;
+    if (fmt === "csv") {
+      const rows = [["usuario", "perfil", "desde"]];
+      activeList.forEach(e => rows.push([
+        e.username,
+        e.href || ("https://instagram.com/" + e.username),
+        e.timestamp ? fmtDate(e.timestamp) : "",
+      ]));
+      content = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(",")).join("\r\n");
+      ext = "csv";
+    } else {
+      content = activeList.map(e => "@" + e.username).join("\r\n");
+      ext = "txt";
+    }
+    const filename = "instagram-" + label + "." + ext;
+    const data = "﻿" + content;
+
+    // Guardar a través de la capacidad de descargas del visor de artefactos.
+    try {
+      const downloads = window.claude && window.claude.use
+        ? await window.claude.use("downloads") : null;
+      if (downloads && downloads.save) {
+        await downloads.save({ filename, data });
+        return;
+      }
+    } catch (err) { /* el visor la rechazó o no está disponible */ }
+
+    // Respaldo (si se abre el archivo fuera del visor, como una PWA): descarga normal.
+    try {
+      const blob = new Blob([data], { type: fmt === "csv" ? "text/csv" : "text/plain" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) {
+      setError("No se pudo descargar aquí. Abre la app desde su enlace directo para exportar.");
+    }
+  }, [activeList, tab]);
+
+  const tabs = [
+    { id: "notFollowingBack", label: "No me siguen de vuelta" },
+    { id: "fansNotFollowed", label: "No los sigo de vuelta" },
+    { id: "mutual", label: "Mutuos" },
+  ];
+
+  return (
+    <React.Fragment>
+      <header className="app-header">
+        <div className="logo"><span className="dot" aria-hidden="true"></span>¿Quién no me sigue?</div>
+        <p className="subtitle">
+          Descubre quién no te sigue de vuelta en Instagram. Todo se procesa en tu
+          dispositivo: nada se envía a internet y no se pide tu contraseña.
+        </p>
+      </header>
+
+      <main id="main">
+        <div className="privacy" role="note">
+          <span aria-hidden="true">🔒</span>
+          <span>
+            <strong>100% privado.</strong> Esta app no se conecta a Instagram ni a ningún
+            servidor. Lee tus archivos directamente en el navegador. Puedes usarla sin internet
+            una vez cargada.
+          </span>
+        </div>
+
+        {!results && (
+          <section className="card" aria-labelledby="how-title">
+            <h2 id="how-title">Cómo obtener tus archivos</h2>
+            <ol className="steps">
+              <li>En Instagram, entra a <strong>Configuración → Tu actividad → Descargar tu información</strong>.</li>
+              <li>Pide <strong>"Seguidores y seguidos"</strong> (Followers and following) en formato <strong>JSON</strong>.</li>
+              <li>Cuando te llegue el ZIP, descomprímelo y busca la carpeta <strong>followers_and_following</strong>.</li>
+              <li>Sube aquí <strong>followers_1.json</strong> y <strong>following.json</strong>.</li>
+            </ol>
+            <details className="help" style={{ marginTop: "10px" }}>
+              <summary>¿Y si no me aparece "JSON" o tengo varios followers_N.json?</summary>
+              <p style={{ color: "var(--text-dim)", fontSize: ".9rem" }}>
+                Elige siempre el formato JSON (el HTML no funciona aquí). Si tienes
+                followers_1.json, followers_2.json, etc., súbelos todos junto con following.json;
+                la app los combina automáticamente.
+              </p>
+            </details>
+          </section>
+        )}
+
+        {!results && (
+          <section
+            className={"drop" + (drag ? " drag" : "")}
+            onDragOver={e => { e.preventDefault(); setDrag(true); }}
+            onDragLeave={() => setDrag(false)}
+            onDrop={onDrop}
+            aria-label="Zona para subir archivos"
+          >
+            <input
+              ref={inputRef} type="file" accept=".json,application/json" multiple
+              className="sr-only" id="fileInput"
+              onChange={e => handleFiles(e.target.files)}
+            />
+            <button className="btn" onClick={() => inputRef.current && inputRef.current.click()}>
+              Elegir archivos JSON
+            </button>
+            <p>o arrastra aquí followers_1.json y following.json</p>
+            {loadedFiles.length > 0 && (
+              <ul className="filelist" aria-live="polite">
+                {loadedFiles.map((f, i) => (
+                  <li key={i}>
+                    <span className="ok" aria-hidden="true">✓</span>
+                    {f.name} — {f.count} cuentas ({f.kind === "following" ? "seguidos" : "seguidores"})
+                  </li>
+                ))}
+              </ul>
+            )}
+            {error && <div className="error" role="alert">{error}</div>}
+          </section>
+        )}
+
+        {results && (
+          <React.Fragment>
+            <div className="statgrid">
+              <div className="stat"><div className="num">{results.followers}</div><div className="lbl">Seguidores</div></div>
+              <div className="stat"><div className="num">{results.following}</div><div className="lbl">Seguidos</div></div>
+              <div className="stat hl"><div className="num">{results.notFollowingBack.length}</div><div className="lbl">No te siguen de vuelta</div></div>
+              <div className="stat"><div className="num">{results.mutual.length}</div><div className="lbl">Mutuos</div></div>
+            </div>
+
+            <div className="tabs" role="tablist" aria-label="Categorías de cuentas">
+              {tabs.map(t => (
+                <button
+                  key={t.id} role="tab" className="tab"
+                  aria-selected={tab === t.id}
+                  onClick={() => setTab(t.id)}
+                >
+                  {t.label} ({results[t.id].length})
+                </button>
+              ))}
+            </div>
+
+            <div className="toolbar">
+              <input
+                className="searchbar" type="search" placeholder="Buscar usuario…"
+                value={query} onChange={e => setQuery(e.target.value)}
+                aria-label="Buscar usuario en la lista"
+                style={{ flex: "1 1 220px", marginBottom: 0 }}
+              />
+              <button className="btn secondary" onClick={() => exportList("csv")}
+                      disabled={activeList.length === 0}
+                      title="Descargar esta lista como CSV (Excel)">Exportar CSV</button>
+              <button className="btn secondary" onClick={() => exportList("txt")}
+                      disabled={activeList.length === 0}
+                      title="Descargar esta lista como texto">Exportar TXT</button>
+              <button className="btn secondary" onClick={reset}>Empezar de nuevo</button>
+            </div>
+
+            <section className="card" role="tabpanel" aria-live="polite">
+              <div className="count-pill" style={{ marginLeft: 0, marginBottom: 8 }}>
+                {activeList.length} resultado(s)
+              </div>
+              {activeList.length === 0 ? (
+                <p className="empty">No hay cuentas en esta lista.</p>
+              ) : (
+                <ul className="userlist">
+                  {activeList.map((e, i) => (
+                    <li className="userrow" key={e.username + i}>
+                      <div>
+                        <div className="uname">@{e.username}</div>
+                        {e.timestamp && <div className="umeta">desde {fmtDate(e.timestamp)}</div>}
+                      </div>
+                      <a className="open-ig"
+                         href={e.href || ("https://instagram.com/" + e.username)}
+                         target="_blank" rel="noopener noreferrer">
+                        Abrir perfil ↗
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </React.Fragment>
+        )}
+      </main>
+
+      <footer>
+        Hecho para ser gratis y para todos. No afiliado a Instagram ni a Meta.
+      </footer>
+    </React.Fragment>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+
+// Registrar service worker para funcionar offline / instalable
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("sw.js").catch(() => {});
+  });
+}
+</script>
+</body>
+</html>

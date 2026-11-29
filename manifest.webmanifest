@@ -1,0 +1,20 @@
+{
+  "name": "¿Quién no me sigue? · Instagram",
+  "short_name": "No me sigue",
+  "description": "Descubre quién no te sigue de vuelta en Instagram. Privado, gratis y sin contraseña.",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f0f14",
+  "theme_color": "#e1306c",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

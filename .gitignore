@@ -1,0 +1,7 @@
+# Datos personales de Instagram: nunca subir al repo
+*.json
+!manifest.webmanifest
+followers_and_following/
+.DS_Store
+node_modules/
+.netlify/
